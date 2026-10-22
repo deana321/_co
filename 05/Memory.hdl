@@ -6,20 +6,14 @@
 /**
  * The complete address space of the Hack computer's memory,
  * including RAM and memory-mapped I/O. 
- * The chip facilitates read and write operations, as follows:
- *     Read:  out(t) = Memory[address(t)](t)
- *     Write: if load(t-1) then Memory[address(t-1)](t) = in(t-1)
- * In words: the chip always outputs the value stored at the memory 
- * location specified by address. If load==1, the in value is loaded 
- * into the memory location specified by address. This value becomes 
- * available through the out output from the next time step onward.
- * Address space rules:
- * Only the upper 16K+8K+1 words of the Memory chip are used. 
- * Access to address>0x6000 is invalid. Access to any address in 
- * the range 0x4000-0x5FFF results in accessing the screen memory 
- * map. Access to address 0x6000 results in accessing the keyboard 
- * memory map. The behavior in these addresses is described in the 
- * Screen and Keyboard chip specifications given in the book.
+ * 【中文解說 - Memory 記憶體】
+ * 整台 Hack 電腦的記憶體，總共 32K words：
+ *   0x0000~0x3FFF (0~16383)     : RAM16K，一般程式用 (16384字)
+ *   0x4000~0x5FFF (16384~24575) : Screen 螢幕記憶體映射 (8192字)
+ *   0x6000 (24576)              : Keyboard 鍵盤記憶體映射 (1字)
+ * address[14]=0 → 選 RAM，=1 → 選 IO(Screen/Keyboard)
+ * address[13]=0 → 選 Screen，=1 → 選 Keyboard
+ * 讀: out = Memory[address]，寫: load=1 時 in 寫入該位址(下個時間生效)
  */
 
 CHIP Memory {
@@ -27,5 +21,17 @@ CHIP Memory {
     OUT out[16];
 
     PARTS:
-    // Put your code here:
+    // 【步驟1】用 address[14] 分流: 0→RAM區，1→IO區(Screen/Keyboard)
+    DMux(in=load, sel=address[14], a=loadRAM, b=loadIO);
+    // 【步驟2】IO區再用 address[13] 分流: 0→Screen，1→Keyboard
+    DMux(in=loadIO, sel=address[13], a=loadScreen, b=loadKeyboard);
+
+    // 【步驟3】三個實體晶片各自讀寫
+    RAM16K(in=in, load=loadRAM, address=address[0..13], out=ramOut); // 低14位元定址16K
+    Screen(in=in, load=loadScreen, address=address[0..12], out=screenOut); // 低13位元定址8K
+    Keyboard(out=keyboardOut); // 鍵盤唯讀，沒有in/load
+
+    // 【步驟4】輸出多工: 先合併Screen/Keyboard，再合併RAM/IO
+    Mux16(a=screenOut, b=keyboardOut, sel=address[13], out=ioOut);
+    Mux16(a=ramOut, b=ioOut, sel=address[14], out=out);
 }

@@ -5,13 +5,12 @@
 
 /**
  * The HACK computer, including CPU, ROM and RAM.
- * When reset is 0, the program stored in the computer's ROM executes.
- * When reset is 1, the execution of the program restarts. 
- * Thus, to start a program's execution, reset must be pushed "up" (1)
- * and "down" (0). From this point onward the user is at the mercy of 
- * the software. In particular, depending on the program's code, the 
- * screen may show some output and the user may be able to interact 
- * with the computer via the keyboard.
+ * 【中文解說 - Computer 整台電腦】
+ * 由三顆晶片組成，線路就是馮紐曼架構:
+ *  ROM32K --instruction--> CPU --outM/writeM/addressM--> Memory --inM(memOut)--> CPU
+ *                          CPU --pc--> ROM32K (下一個指令位址)
+ * reset=0 執行ROM裡的程式，reset=1 下個cycle回到位址0重跑。
+ * 測試時ROM會載入 Add.hack / Max.hack / Rect.hack 三支程式驗證。
  */
 
 CHIP Computer {
@@ -19,5 +18,10 @@ CHIP Computer {
     IN reset;
 
     PARTS:
-    // Put your code here:
+    // 【1】ROM給CPU指令: pc是位址，instruction是該位址的16-bit程式碼
+    ROM32K(address=pc, out=instruction);
+    // 【2】CPU執行: 吃instruction+inM(記憶體值)，吐outM(要寫的值)+writeM(寫不寫)+addressM(寫哪)+pc(下個指令)
+    CPU(inM=memOut, instruction=instruction, reset=reset, outM=memIn, writeM=writeM, addressM=addressM, pc=pc);
+    // 【3】Memory記憶體: 吃memIn+writeM+addressM，吐memOut(讀到的值)
+    Memory(in=memIn, load=writeM, address=addressM, out=memOut);
 }
