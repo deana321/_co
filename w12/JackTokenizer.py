@@ -22,16 +22,6 @@ class JackTokenizer:
         self._index = -1
         self._current = None
 
-    def current_token(self):
-        if self._current is None:
-            return None
-        return self._tokens[self._index]
-
-    def peek_token(self):
-        if self._index + 1 >= len(self._tokens):
-            return None
-        return self._tokens[self._index + 1]
-
     @staticmethod
     def _remove_comments(source):
         result = []
@@ -123,3 +113,13 @@ class JackTokenizer:
 
     def stringVal(self):
         return self._current[1]
+
+    def current_token(self):
+        if self._current is None:
+            return None
+        return self._tokens[self._index]
+
+    def peek_token(self):
+        if self._index + 1 >= len(self._tokens):
+            return None
+        return self._tokens[self._index + 1]

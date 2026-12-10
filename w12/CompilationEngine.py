@@ -17,7 +17,6 @@ VM_OPS = {
     '>': 'gt',
     '=': 'eq',
 }
-CLASS_SUBROUTINES = {'Math.multiply', 'Math.divide', 'Array.new', 'String.new', 'String.appendChar'}
 
 
 class CompilationEngine:
@@ -73,7 +72,9 @@ class CompilationEngine:
         self.compileParameterList()
         self._expect_symbol(')')
         self._tokenizer.advance()  # {
-        self._tokenizer.advance()  # first varDec or statement
+
+        self._expect_symbol('{')
+        self._tokenizer.advance()  # first var or statement
 
         n_locals = 0
         while self._tokenizer.tokenType() == KEYWORD and self._tokenizer.keyword() == 'var':
