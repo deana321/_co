@@ -1,0 +1,21 @@
+function TestIf.main 1
+push constant 5
+pop local 0
+push local 0
+push constant 10
+lt
+not
+if-goto IF_TRUE$1
+push local 0
+push constant 1
+add
+pop local 0
+goto IF_FALSE$2
+label IF_TRUE$1
+push local 0
+push constant 1
+sub
+pop local 0
+label IF_FALSE$2
+push constant 0
+return

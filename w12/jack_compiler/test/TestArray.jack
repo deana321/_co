@@ -1,0 +1,13 @@
+class TestArray {
+  function void main() {
+    var int arr;
+    var int i;
+    let arr = Array.new(5);
+    let i = 0;
+    while (i < 5) {
+      let arr[i] = i;
+      let i = i + 1;
+    }
+    return;
+  }
+}
