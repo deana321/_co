@@ -606,3 +606,143 @@ Jack 作業系統將硬體的低階細節（RAM 位址、螢幕位圖、鍵盤�
 ---
 
 > 本說明書僅供 `nand2tetris/projects/12/` 資料夾教學使用，如需實作各 `.jack` 類別，請參考對應的 `.tst` 與 `.cmp` 測試檔，並依序完成編譯與模擬驗證。
+
+---
+
+## 9. 課程總結：從 Compiler 到 Gate
+
+本課程讓我理解，電腦不是只能使用而無法解釋的黑盒子，而是由多個抽象層逐步建立起來的系統。本資料夾中的 Jack OS 正好位於這條流程的上層，以下說明一段程式如何從高階語言一路變成硬體可以執行的訊號。
+
+### 9.1 完整流程
+
+```text
+Jack 應用程式 / Jack OS
+        |
+        v
+Jack Compiler
+        |
+        v
+VM Code (.vm)
+        |
+        v
+VM Translator
+        |
+        v
+Hack Assembly (.asm)
+        |
+        v
+Assembler
+        |
+        v
+Hack Machine Code (.hack)
+        |
+        v
+CPU、Memory 與 I/O
+        |
+        v
+Register、ALU、Control Logic
+        |
+        v
+基本邏輯元件與 Logic Gates
+```
+
+### 9.2 第一步：撰寫 Jack 程式與 OS
+
+使用者可以用 Jack 撰寫應用程式，例如遊戲、繪圖程式或計算程式。本資料夾中的 `Memory.jack`、`Screen.jack`、`Keyboard.jack`、`Output.jack` 等檔案則組成 Jack OS，提供應用程式使用的系統服務。
+
+Jack OS 將硬體細節包裝成函式。例如，應用程式呼叫 `Screen.drawPixel()` 時，不需要直接處理螢幕 RAM 的位址；呼叫 `Keyboard.keyPressed()` 時，也不需要直接讀取鍵盤暫存器。這就是作業系統提供的抽象化介面。
+
+### 9.3 第二步：Jack Compiler
+
+Jack Compiler 讀取 `.jack` 原始碼，將類別、變數、運算式、條件判斷、函式呼叫與回傳值轉換成 VM 指令：
+
+```text
+.jack -> .vm
+```
+
+Compiler 也會將部分高階運算轉換成 OS 函式呼叫。例如，Jack 中的乘法與除法會使用 `Math.multiply()` 和 `Math.divide()`。因此，Compiler 和 Jack OS 共同完成高階語言功能。
+
+### 9.4 第三步：Virtual Machine
+
+VM 是一台抽象的虛擬電腦，使用 stack 處理運算資料、函式參數、區域變數與回傳值。VM 指令比 Jack 低階，但仍然比真實 CPU 的指令容易理解。
+
+VM 的重要指令包括：
+
+- `push` 與 `pop`：在 stack 和記憶體之間搬移資料。
+- `add`、`sub`、`and`、`or`：執行算術與邏輯運算。
+- `label`、`goto`、`if-goto`：控制程式流程。
+- `call`、`function`、`return`：實作函式呼叫與回傳。
+
+VM 的存在讓 Jack Compiler 不必直接處理 Hack CPU 的每個細節，而由下一層的 VM Translator 負責轉換。
+
+### 9.5 第四步：VM Translator
+
+VM Translator 將每一條 VM 指令翻譯成 Hack Assembly：
+
+```text
+.vm -> .asm
+```
+
+例如，`push constant 7` 會被轉換成設定 A Register、將資料放入 D Register，再將資料寫入 stack 的多條組合語言指令。函式呼叫則需要建立新的 stack frame，保存返回位址、區域變數與參數。
+
+這一步說明了高階的 stack 概念如何實際使用 Register 和 RAM 來完成。
+
+### 9.6 第五步：Assembler 與機器碼
+
+Assembler 將 Hack Assembly 轉換成 CPU 可以直接讀取的二進位機器碼：
+
+```text
+.asm -> .hack
+```
+
+Assembler 會處理符號、標籤、A 指令與 C 指令，最後產生只由 0 和 1 組成的指令。這些機器碼被載入 ROM 後，CPU 便能依照 Program Counter 的位置逐條執行。
+
+### 9.7 第六步：Machine 的執行方式
+
+Hack Machine 由 CPU、RAM、ROM、螢幕與鍵盤等部分組成。CPU 執行程式時會重複以下步驟：
+
+1. **Fetch**：從 ROM 讀取目前 Program Counter 指向的指令。
+2. **Decode**：解讀指令需要使用哪些資料與控制功能。
+3. **Execute**：使用 ALU、Register 和 Memory 完成運算。
+4. **Update**：更新 Register、RAM 與 Program Counter。
+
+本資料夾的 OS 會透過記憶體映射 I/O 與硬體溝通。螢幕資料寫入對應的 RAM 位址後，螢幕會顯示相應像素；讀取鍵盤的記憶體位址則可以取得目前按下的按鍵。
+
+### 9.8 第七步：Register、Memory 與 ALU
+
+- **Register**：CPU 內部快速儲存資料的元件。Hack CPU 主要使用 A Register、D Register 和 Program Counter。
+- **Memory**：儲存程式執行時的資料，例如 stack、區域變數、陣列、字串和 OS 使用的記憶體。
+- **ALU**：Arithmetic Logic Unit，負責加法、減法、AND、OR、NOT，以及判斷結果是否為零或負數。
+- **Control Logic**：根據指令內容決定 Register、ALU、Memory 與跳躍控制的行為。
+
+例如，VM 的 `add` 最後會由 Hack CPU 的 ALU 執行加法，而運算結果會透過資料路徑寫回 stack。這表示高階語言中的一個運算，最後會對應到 CPU 中實際的資料傳輸與控制訊號。
+
+### 9.9 第八步：從 CPU 元件到 Logic Gates
+
+Register、Memory 和 ALU 也不是最底層的元件。它們是由更基本的數位邏輯電路組合而成：
+
+```text
+Nand Gate
+    -> Not、And、Or、Xor
+    -> Multiplexer、Adder、Bit、Register
+    -> ALU、Memory、CPU
+    -> Machine、OS、Compiler、Application
+```
+
+例如，多個 XOR、AND 和 OR Gate 可以組成 Full Adder；多個 1-bit Adder 串接後可以組成 16-bit Adder；再將加法器和邏輯運算電路組合，就能形成 ALU。Register 則使用能夠保存狀態的 Bit 元件組成，Memory 再由大量 Register 組合而成。
+
+因此，最上層的 `Screen.drawPixel()`，最後會變成一連串的 Jack 呼叫、VM 指令、Assembly、機器碼、CPU 控制訊號，並由最底層的 Logic Gates 產生實際的 0 和 1。
+
+### 9.10 我從這門課學到什麼
+
+我學到軟體與硬體並不是互相分離的兩個領域，而是同一條系統鏈上的不同層次：
+
+1. 應用程式和 OS 使用高階語言描述功能。
+2. Compiler 將高階語言轉換成 VM Code。
+3. VM Translator 將 VM Code 轉換成 Hack Assembly。
+4. Assembler 將 Assembly 轉換成二進位機器碼。
+5. CPU 使用 Register、Memory 和 ALU 執行機器碼。
+6. ALU、Register 和 Memory 都是由數位邏輯電路組成。
+7. 數位邏輯電路的最底層則是 Logic Gates。
+
+透過本資料夾的 Jack OS，我也實際看到 OS 如何把 RAM 位址、螢幕位圖、鍵盤暫存器與記憶體管理等低階功能封裝成容易使用的 API。整門課的核心概念可以總結為：從最底層的 Gate 建立硬體，再透過硬體支援 Machine、OS 與 Compiler，最後讓使用者能夠撰寫並執行高階程式，完成從 **Compiler 到 Gate** 的完整理解。
