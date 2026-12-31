@@ -8,4 +8,40 @@
 // i.e. writes "black" in every pixel. When no key is pressed, 
 // the screen should be cleared.
 
-//// Replace this comment with your code.
+@SCREEN
+D=A
+@PTR
+M=D
+(LOOP)
+@KBD
+D=M
+@BLACK
+D;JNE
+@VALUE
+M=0
+@DRAW
+0;JMP
+(BLACK)
+@VALUE
+M=-1
+(DRAW)
+@PTR
+A=M
+D=M
+@VALUE
+D=M
+@PTR
+A=M
+M=D
+@PTR
+M=M+1
+@PTR
+D=M
+@SCREEN
+D=D-A
+@8192
+D=D-A
+@LOOP
+D;JEQ
+@DRAW
+0;JMP

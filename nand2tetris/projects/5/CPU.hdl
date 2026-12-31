@@ -32,5 +32,52 @@ CHIP CPU {
         pc[15];          // address of next instruction
 
     PARTS:
-	//// Replace this comment with your code.
+    Not(in=instruction[15], out=isA);
+    Mux16(a=instruction, b=aluOut, sel=instruction[15], out=aInput);
+    And(a=instruction[15], b=instruction[5], out=cLoadA);
+    Or(a=isA, b=cLoadA, out=loadA);
+    Register(in=aInput, load=loadA, out=aReg);
+    Mux16(a=aReg, b=inM, sel=instruction[12], out=aluY);
+    ALU(x=aReg, y=aluY, zx=instruction[11], nx=instruction[10], zy=instruction[9], ny=instruction[8], f=instruction[7], no=instruction[6], out=aluOut, zr=zr, ng=ng);
+    And(a=instruction[15], b=instruction[4], out=writeM);
+    Or(a=aluOut[15], b=false, out=outM[15]);
+    Or(a=aluOut[14], b=false, out=outM[14]);
+    Or(a=aluOut[13], b=false, out=outM[13]);
+    Or(a=aluOut[12], b=false, out=outM[12]);
+    Or(a=aluOut[11], b=false, out=outM[11]);
+    Or(a=aluOut[10], b=false, out=outM[10]);
+    Or(a=aluOut[9], b=false, out=outM[9]);
+    Or(a=aluOut[8], b=false, out=outM[8]);
+    Or(a=aluOut[7], b=false, out=outM[7]);
+    Or(a=aluOut[6], b=false, out=outM[6]);
+    Or(a=aluOut[5], b=false, out=outM[5]);
+    Or(a=aluOut[4], b=false, out=outM[4]);
+    Or(a=aluOut[3], b=false, out=outM[3]);
+    Or(a=aluOut[2], b=false, out=outM[2]);
+    Or(a=aluOut[1], b=false, out=outM[1]);
+    Or(a=aluOut[0], b=false, out=outM[0]);
+    And(a=instruction[2], b=ng, out=jumpNeg);
+    And(a=instruction[1], b=zr, out=jumpZero);
+    Or(a=ng, b=zr, out=notPositive);
+    Not(in=notPositive, out=positive);
+    And(a=instruction[0], b=positive, out=jumpPositive);
+    Or(a=jumpNeg, b=jumpZero, out=jumpPartial);
+    Or(a=jumpPartial, b=jumpPositive, out=jump);
+    And(a=instruction[15], b=jump, out=pcLoad);
+    PC(in=aReg, load=pcLoad, inc=true, reset=reset, out=pc);
+    Or(a=aReg[14], b=false, out=addressM[14]);
+    Or(a=aReg[13], b=false, out=addressM[13]);
+    Or(a=aReg[12], b=false, out=addressM[12]);
+    Or(a=aReg[11], b=false, out=addressM[11]);
+    Or(a=aReg[10], b=false, out=addressM[10]);
+    Or(a=aReg[9], b=false, out=addressM[9]);
+    Or(a=aReg[8], b=false, out=addressM[8]);
+    Or(a=aReg[7], b=false, out=addressM[7]);
+    Or(a=aReg[6], b=false, out=addressM[6]);
+    Or(a=aReg[5], b=false, out=addressM[5]);
+    Or(a=aReg[4], b=false, out=addressM[4]);
+    Or(a=aReg[3], b=false, out=addressM[3]);
+    Or(a=aReg[2], b=false, out=addressM[2]);
+    Or(a=aReg[1], b=false, out=addressM[1]);
+    Or(a=aReg[0], b=false, out=addressM[0]);
 }
