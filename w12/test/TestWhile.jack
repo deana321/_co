@@ -1,4 +1,4 @@
-class TestWhile {
+﻿class TestWhile {
   function void main() {
     var int i;
     let i = 0;

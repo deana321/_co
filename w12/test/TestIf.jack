@@ -1,4 +1,4 @@
-class TestIf {
+﻿class TestIf {
   function void main() {
     var int x;
     let x = 5;

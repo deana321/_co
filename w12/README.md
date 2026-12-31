@@ -1,206 +1,279 @@
-# w12 - nand2tetris Project 11: Jack 編譯器教學書
+# nand2tetris Project 11：Jack 編譯器
 
-本教學書說明 `w12/` 資料夾內 Jack 編譯器的完整實作與使用方式，適用於 nand2tetris 第 11 章（Jack 編譯器）課程作業。
+本資料夾包含使用 Python 實作的 Jack 語言編譯器。編譯器會把 `.jack` 原始程式碼轉換成 Hack VM Code，對應 nand2tetris 第 11 章 Project 11。
 
----
+## 1. 資料夾內容
 
-## 1. 專案簡介
+| 檔案 | 功能 |
+|---|---|
+| `Main.py` | 程式入口，可編譯單一檔案或整個資料夾 |
+| `JackTokenizer.py` | 移除註解，將 Jack 程式切成 token |
+| `SymbolTable.py` | 管理 class scope 與 subroutine scope 的符號 |
+| `VMWriter.py` | 輸出 VM 指令 |
+| `CompilationEngine.py` | 依 Jack 語法分析並產生 VM Code |
+| `test/` | 本地功能測試程式 |
+| `project11/` | Project 11 測試程式的編譯輸出 |
 
-本編譯器將 Jack 原始碼（`.jack`）編譯為 Hack 虛擬機碼（`.vm`），可搭配 nand2tetris VM Emulator 執行測試。實作內容對應第 11 章 Project 11 規格，包含語法分析與程式碼產生兩大模組。
+## 2. 執行環境
 
-假設：輸入的 Jack 原始碼無語法錯誤，編譯器不需處理錯誤回報。
+- Python 3.6 或更新版本
+- 不需要安裝第三方套件
+- 若要執行 VM Code，需要 nand2tetris 的 VM Emulator
 
----
+## 3. 編譯器實作流程
 
-## 2. 資料夾結構
+### 步驟 1：讀取 Jack 原始碼
 
-```
-w12/
-├── JackTokenizer.py      # 切詞器：將 .jack 原始碼切分為 token
-├── SymbolTable.py        # 符號表：兩層作用域（類別 / 子程式）
-├── VMWriter.py           # VM 寫入器：產出 VM 指令文字
-├── CompilationEngine.py  # 編譯引擎：遞迴下剖析，產生 VM 碼
-├── Main.py               # 進入點：命令列執行編譯
-├── README.md             # 本教學說明書
-├── test/                 # 本地測試範例
-│   ├── Main.jack / Main.vm          (1 + (3*2) = 7)
-│   ├── TestIf.jack / TestIf.vm      (if-else)
-│   ├── TestWhile.jack / TestWhile.vm (while 迴圈)
-│   └── TestArray.jack / TestArray.vm (陣列讀寫)
-└── docs/
-    ├── 01_使用說明.md    # 使用者手冊（編譯與執行步驟）
-    ├── 02_實作原理.md    # 開發者手冊（模組與語法對應表）
-    └── 03_測試驗證.md    # 六個標準測試程式驗證指南
+`Main.py` 接收 `.jack` 檔案或資料夾路徑：
+
+```text
+python Main.py input.jack
+python Main.py input_folder
 ```
 
----
+如果輸入的是資料夾，程式會依檔名排序，編譯其中所有 `.jack` 檔案。
 
-## 3. 環境需求
+### 步驟 2：Tokenizer 切詞
 
-- Python 3.6 以上
-- 無需安裝第三方套件，僅使用 Python 標準函式庫
-- 測試時需 nand2tetris VM Emulator（另行安裝）
+`JackTokenizer.py` 會處理：
 
----
+- 單行註解 `//`
+- 區塊註解 `/* ... */`
+- 空白與換行
+- keyword
+- symbol
+- identifier
+- integer constant
+- string constant
 
-## 4. 編譯器使用方式
+例如：
 
-從 `w12/` 目錄執行：
-
-### 編譯單一 .jack 檔案
-
-```bash
-python Main.py path/to/SomeProgram.jack
+```jack
+let x = x + 1;
 ```
 
-產出同名的 `.vm` 檔案（例如 `SomeProgram.vm`）。
+會被切成：
 
-### 編譯整個資料夾
-
-```bash
-python Main.py path/to/ProjectFolder
+```text
+let, x, =, x, +, 1, ;
 ```
 
-會編譯該資料夾內所有 `.jack` 檔案，各自產出對應的 `.vm` 檔案。
+### 步驟 3：建立 Symbol Table
 
-### 本地測試範例
+`SymbolTable.py` 管理變數的名稱、型別、種類與索引。
 
-```bash
+Class scope：
+
+- `static`
+- `field`
+
+Subroutine scope：
+
+- `argument`
+- `local`
+
+VM Code 使用的 segment 對應如下：
+
+| Jack 種類 | VM segment |
+|---|---|
+| `static` | `static` |
+| `field` | `this` |
+| `argument` | `argument` |
+| `local` | `local` |
+
+### 步驟 4：語法分析與 VM Code 產生
+
+`CompilationEngine.py` 使用遞迴下降方式分析 Jack 語法，並直接呼叫 `VMWriter.py` 產生 VM Code。
+
+支援的語法包括：
+
+- class declaration
+- class variable declaration
+- subroutine declaration
+- parameter list
+- local variable declaration
+- let statement
+- if/else statement
+- while statement
+- do statement
+- return statement
+- expression 與 term
+- array access
+- method、function 與 constructor call
+
+### 步驟 5：輸出 VM Code
+
+`VMWriter.py` 將指令寫入與 Jack 檔案同名的 `.vm` 檔案。
+
+例如：
+
+```text
+Main.jack -> Main.vm
+```
+
+## 4. 特殊語法的編譯方式
+
+### Constructor
+
+Constructor 會配置 field 所需的記憶體：
+
+```text
+push constant field_count
+call Memory.alloc 1
+pop pointer 0
+```
+
+### Method
+
+Method 的第一個 argument 是物件參考，會設定為 `this`：
+
+```text
+push argument 0
+pop pointer 0
+```
+
+### 陣列
+
+陣列讀取會計算 base address 加上 index，並使用 `that` segment：
+
+```text
+push base
+push index
+add
+pop pointer 1
+push that 0
+```
+
+### 字串
+
+字串會先建立 String 物件，再逐字元加入：
+
+```text
+push constant length
+call String.new 1
+push constant character
+call String.appendChar 2
+```
+
+### 乘法與除法
+
+Jack 的 `*` 與 `/` 會呼叫標準函式庫：
+
+```text
+call Math.multiply 2
+call Math.divide 2
+```
+
+## 5. 執行本地測試
+
+在 `w12` 資料夾執行：
+
+```powershell
+python Main.py test
+```
+
+會編譯：
+
+```text
+test/Main.jack
+test/TestArray.jack
+test/TestIf.jack
+test/TestWhile.jack
+```
+
+預期會產生：
+
+```text
+test/Main.vm
+test/TestArray.vm
+test/TestIf.vm
+test/TestWhile.vm
+```
+
+也可以只編譯單一檔案：
+
+```powershell
 python Main.py test/Main.jack
-python Main.py test/TestIf.jack
-python Main.py test/TestWhile.jack
-python Main.py test/TestArray.jack
 ```
 
----
+## 6. 使用 Project 11 測試
 
-## 5. 各模組功能說明
+Project 11 包含以下測試程式：
 
-| 模組 | 檔案 | 職責 |
-|------|------|------|
-| JackTokenizer | `JackTokenizer.py` | 去除註解與空白，切出 keyword / symbol / identifier / integerConstant / stringConstant token |
-| SymbolTable | `SymbolTable.py` | 維護類別層級（static/field）與子程式層級（argument/local）符號表，支援 define / varCount / kindOf / typeOf / indexOf |
-| VMWriter | `VMWriter.py` | 產出 VM 指令：push / pop / arithmetic / call / function / label / goto / if-goto / return |
-| CompilationEngine | `CompilationEngine.py` | 遞迴下剖析器，依 Jack 語法產生類別、子程式、陳述式、運算式的 VM 碼 |
-| Main | `Main.py` | 命令列進入點，支援單一檔案或資料夾編譯 |
+| 測試 | 主要功能 |
+|---|---|
+| `Seven` | 整數與算術運算 |
+| `ConvertToBin` | if、while、陣列與函式呼叫 |
+| `Square` | constructor、method、field 與物件 |
+| `Average` | 陣列、字串與輸入 |
+| `Pong` | 多個 class、物件與遊戲邏輯 |
+| `ComplexArrays` | 複雜陣列運算 |
 
----
+以 `Seven` 為例：
 
-## 6. Jack 語法對 VM 指令對應表
+```powershell
+python Main.py ..\11\Seven
+```
 
-### 運算式（Expression）
+編譯整個 Project 11 資料夾：
 
-| Jack 語法 | VM 指令 |
-|-----------|---------|
-| integerConstant | `push constant <value>` |
-| stringConstant | `String.new` + 多次 `String.appendChar` |
-| true | `push constant 0` + `not` |
-| false / null | `push constant 0` |
-| this | `push pointer 0` |
-| varName | `push <segment> <index>` |
-| varName[expr] | `push base`, `push expr`, `add`, `pop pointer 1`, `push that 0` |
-| `(` expr `)` | 同 expr |
-| `-term` | `neg` |
-| `~term` | `not` |
-| term + term | `add` |
-| term - term | `sub` |
-| term & term | `and` |
-| term \| term | `or` |
-| term < term | `lt` |
-| term > term | `gt` |
-| term = term | `eq` |
-| term \* term | `call Math.multiply 2` |
-| term / term | `call Math.divide 2` |
+```powershell
+python Main.py ..\11\Square
+python Main.py ..\11\Pong
+```
 
-### 陳述式（Statement）
+編譯完成後，使用 nand2tetris VM Emulator 開啟產生的 `.vm` 檔案，依各測試的說明檢查畫面或 RAM 結果。
 
-| Jack 語法 | VM 指令 |
-|-----------|---------|
-| `let x = expr` | 編譯 expr，`pop <segment> <index>` |
-| `let x[expr] = expr` | 編譯 base 與 index，`add`，`pop pointer 1`，編譯值，`pop that 0` |
-| `do subCall()` | 編譯子程式呼叫，`pop temp 0`（捨棄回傳值） |
-| `if (expr) { ... } else { ... }` | 編譯 expr，`not`，`if-goto L1`，陳述式，`goto L2`，`label L1`，[else 陳述式]，`label L2` |
-| `while (expr) { ... }` | `label L1`，編譯 expr，`not`，`if-goto L2`，陳述式，`goto L1`，`label L2` |
-| `return expr` | 編譯 expr，`return` |
-| `return` (void) | `push constant 0`，`return` |
+## 7. 已完成的驗證
 
-### 子程式呼叫（Subroutine Call）
+本編譯器已測試以下內容：
 
-| Jack 語法 | VM 指令 |
-|-----------|---------|
-| `subroutineName(args)`（同類別） | 若為 method，先 `push pointer 0`；編譯 args；`call ClassName.subroutineName nArgs` |
-| `varName.subroutineName(args)` | `push <kind> <index>`（物件參考）；編譯 args；`call Type.subroutineName nArgs` |
-| `ClassName.subroutineName(args)` | 編譯 args；`call ClassName.subroutineName nArgs` |
+- 本地四個測試程式成功編譯
+- Project 11 的 Seven 成功編譯
+- Project 11 的 ConvertToBin 成功編譯
+- Project 11 的 Average 成功編譯
+- Project 11 的 ComplexArrays 成功編譯
+- Project 11 的 Pong 所有 Jack 檔案成功編譯
+- Project 11 的 Square 所有 Jack 檔案成功編譯
+- Python 語法檢查通過：
 
-### 子程式宣告
+```powershell
+python -m py_compile Main.py CompilationEngine.py JackTokenizer.py SymbolTable.py VMWriter.py
+```
 
-| Jack 語法 | VM 指令 |
-|-----------|---------|
-| `constructor` | `push constant nFields`，`call Memory.alloc 1`，`pop pointer 0` |
-| `method` | `push argument 0`，`pop pointer 0` |
-| `function` | 無額外初始化 |
-| 函式進入點 | `function ClassName.subroutineName nLocals` |
+## 8. 常見問題
 
----
+### 找不到 Python
 
-## 7. 測試流程（Project 11 六個標準測試程式）
+請確認已安裝 Python，並使用：
 
-建議依以下順序逐一測試：
+```powershell
+python --version
+```
 
-| 順序 | 程式 | 測試重點 | VM Emulator 驗證 |
-|------|------|---------|----------------|
-| 1 | Seven | 算術運算、`do`、`return` | 執行後螢幕左上角顯示 `7` |
-| 2 | ConvertToBin | if/while/do/let/return，無陣列與方法 | 設定 `RAM[8000]` 十進位值，執行後檢查 `RAM[8001]`–`RAM[8016]` 為二進位位元（非 -1） |
-| 3 | Square | 建構子、方法、欄位、方法呼叫 | 方向鍵移動、z/x 調整大小、q 退出 |
-| 4 | Average | 陣列、字串、使用者輸入 | 依螢幕指示輸入整數序列，確認平均值正確 |
-| 5 | Pong | 物件、靜態變數、完整遊戲 | 遊玩並得分，確認分數顯示正確 |
-| 6 | ComplexArrays | 複雜陣列參考與運算式 | 執行後「預期結果」與「實際結果」完全相同 |
+### 產生的 VM Code 沒有畫面輸出
 
-詳細驗證步驟請參見 `docs/03_測試驗證.md`。
+編譯器只負責產生 VM Code。需要搭配 nand2tetris VM Emulator，以及 Project 12 的標準函式庫，例如 `Memory.vm`、`Math.vm`、`String.vm` 與 `Output.vm`。
 
----
+### `undefined variable`
 
-## 8. 兩個 Google Drive 測試檔案
+表示 Jack 程式使用了未宣告的變數。請先確認變數是否宣告在正確的 class 或 subroutine scope。
 
-您提供的額外測試來源（需自行下載）：
+### 方法呼叫參數數量錯誤
 
-- `https://drive.google.com/file/d/1O-129lGOVNQ8XU7J4z0SGgbp7gPUv0sj/view`
-- `https://drive.google.com/file/d/1CYOcXKxfAwRHaOERvoyuNKSwdlxMo_e3/view`
+方法呼叫會自動將物件參考作為第一個參數。編譯器會對下列形式分別處理：
 
-使用方式：
+```jack
+method();
+object.method();
+Class.function();
+```
 
-1. 下載兩個檔案並解壓。
-2. 確認內容是否包含 `.jack` 原始碼與期望的 `.vm` 輸出。
-3. 將 `.jack` 放入編譯器，產出 `.vm`。
-4. 以 `diff` 逐行比對產出 `.vm` 與期望 `.vm`：
-   ```bash
-   diff MyOutput.vm ExpectedOutput.vm
-   ```
-5. 將 `.vm` 載入 VM Emulator，依各程式說明進行行為驗證。
+## 9. 完整使用流程摘要
 
----
-
-## 9. 常見錯誤與除錯
-
-| 現象 | 可能原因 | 檢查方式 |
-|------|---------|---------|
-| VM Emulator 出現 `null pointer` | 忘記 `pop pointer 0` 初始化 this | 檢查 method/constructor 開頭 |
-| 陣列存取錯誤 | `add` / `pointer` / `that` 順序錯誤 | 對照 `compileLet` 與 `compileTerm` 陣列分支 |
-| 字串輸出錯誤 | `String.new` / `String.appendChar` 參數數量錯誤 | 確認 `call String.new 1` 與 `call String.appendChar 2` |
-| 算術結果錯誤 | `*` 或 `/` 未呼叫 `Math.multiply` / `Math.divide` | 檢查 `compileExpression` op 分支 |
-| 子程式呼叫引數錯誤 | `nArgs` 沒有正確加上 `this` | 檢查 method/varName.subroutineCall 的引數計數 |
-
----
-
-## 10. 最終驗證標準
-
-六個標準測試程式全部通過 VM Emulator 行為驗證，且產出的 `.vm` 與期望輸出（若有）經 `diff` 比對無差異，即視為編譯器正確完成 Project 11。
-
----
-
-## 11. 說明書語言
-
-所有說明書皆為 **繁體中文 Markdown** 格式，位於 `docs/` 資料夾：
-- `01_使用說明.md`：使用者手冊（編譯與執行）
-- `02_實作原理.md`：開發者手冊（模組與語法對應）
-- `03_測試驗證.md`：測試指南（六個標準程式驗證）
+1. 將 `.jack` 原始碼放入目標資料夾。
+2. 進入 `w12` 資料夾。
+3. 使用 `python Main.py 目標路徑` 執行編譯。
+4. 確認同名 `.vm` 檔案已產生。
+5. 使用 VM Emulator 開啟 `.vm` 檔案。
+6. 根據 Project 11 的測試說明檢查執行結果。

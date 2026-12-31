@@ -1,4 +1,4 @@
-class TestArray {
+﻿class TestArray {
   function void main() {
     var int arr;
     var int i;
